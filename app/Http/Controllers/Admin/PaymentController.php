@@ -5,13 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePaymentRequest;
 use App\Http\Resources\PaymentResource;
-use App\Jobs\SendPaymentRecordJob;
 use App\Mail\PaidCreditEmail;
 use App\Mail\PaymentRecordEmail;
 use App\Mail\PaymentStornoEmail;
 use App\Models\Payer;
 use App\Models\Payment;
-use App\Models\PaymentRecord;
 use App\Utils\ReplacementUtil;
 use Defr\QRPlatba\QRPlatba;
 use Illuminate\Support\Facades\Mail;
@@ -44,19 +42,7 @@ class PaymentController extends Controller
     {
         $validated = $request->validated();
 
-        $payment = Payment::create([
-            'title' => $validated['title'],
-            'description' => $validated['description'] ?? null,
-        ]);
-
-        foreach ($validated['payers'] as $payer) {
-            $paymentRecord = PaymentRecord::create([
-                'payer_id' => $payer['id'],
-                'payment_id' => $payment['id'],
-                'amount' => $payer['amount'],
-            ]);
-            SendPaymentRecordJob::dispatch($payer['id'], $payment['id'], $paymentRecord['id'], $payer['amount']);
-        }
+        Payment::createForPayers($validated['title'], $validated['description'] ?? null, $validated['payers']);
 
         return response()->json(['status' => 'ok']);
     }

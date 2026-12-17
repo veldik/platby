@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Mail\PaidSuccessfullyEmail;
+use App\Utils\ReplacementUtil;
 use Defr\QRPlatba\QRPlatba;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Mail;
 
 class PaymentRecord extends Model
 {
@@ -49,6 +52,26 @@ class PaymentRecord extends Model
 
         $this->paid_at = now();
         $this->save();
+
+        return $this;
+    }
+
+    /** Ručně označí záznam jako zaplacený a pošle platiči potvrzení. */
+    public function markAsPaid()
+    {
+        $this->paid_at = now();
+        $this->save();
+
+        Mail::to($this->payer->email)->send(new PaidSuccessfullyEmail([
+            'id' => $this->id,
+            'title' => $this->payment->title,
+            'description' => $this->payment->description ?? null,
+            'name' => $this->payer->fullName(),
+            'email' => $this->payer->email,
+            'amount' => ReplacementUtil::formatCurrency($this->amount),
+            'account_number' => config('fio.account_number'),
+            'variable_symbol' => $this->id,
+        ]));
 
         return $this;
     }
